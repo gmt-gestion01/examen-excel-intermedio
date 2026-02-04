@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evaluación Excel Pro - Final</title>
+    <style>
+        :root { --excel-green: #217346; --soft-gray: #f4f4f4; }
+        body { font-family: 'Segoe UI', sans-serif; background: #eceff1; padding: 20px; color: #333; }
+        .container { max-width: 950px; margin: auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h1, h2, h3 { color: var(--excel-green); border-bottom: 2px solid var(--excel-green); padding-bottom: 5px; }
+        .hidden { display: none; }
+        
+        /* Tabla y Segmentadores */
+        .pivot-container { display: grid; grid-template-columns: 220px 1fr; gap: 20px; border: 1px solid #ccc; padding: 15px; border-radius: 5px; margin: 15px 0; }
+        .slicers { background: var(--soft-gray); padding: 15px; border-radius: 4px; }
+        .slicer-btn { display: block; width: 100%; text-align: left; padding: 8px; margin: 3px 0; border: 1px solid #bbb; background: white; cursor: pointer; font-size: 0.9em; }
+        .slicer-btn.active { background: #cfe2f3; border-color: #045694; font-weight: bold; color: #045694; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        th { background: var(--excel-green); color: white; padding: 10px; }
+        td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+
+        .question-row { margin: 15px 0; padding: 15px; background: #f9f9f9; border-radius: 5px; border-left: 5px solid var(--excel-green); }
+        .option-label { display: block; margin: 5px 0; cursor: pointer; padding: 5px; border-radius: 3px; }
+        .option-label:hover { background: #eee; }
+        
+        .btn { background: var(--excel-green); color: white; border: none; padding: 12px 25px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1em; }
+        input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; margin-top: 8px; }
+        
+        /* Panel Admin */
+        .admin-box { background: #333; color: white; padding: 20px; margin-top: 20px; border-radius: 8px; border-top: 5px solid #ffc107; }
+        .result-item { border-bottom: 1px solid #555; padding: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setup">
+        <h1>Examen de Certificación Excel</h1>
+        <p>Este examen incluye preguntas abiertas, opción múltiple y análisis de datos.</p>
+        <input type="text" id="nombre-usuario" placeholder="Nombre completo del evaluado">
+        <br><br>
+        <button class="btn" onclick="iniciarExamen()">Generar Examen Aleatorio</button>
+    </div>
+
+    <div id="contenido" class="hidden">
+        <h2 id="user-display"></h2>
+        
+        <div id="preguntas-box">
+            <h3>Parte 1: Cuestionario Mixto</h3>
+            <div id="preguntas-lista"></div>
+        </div>
+
+        <hr>
+
+        <div id="practico-box">
+            <h3>Parte 2: Análisis con Tabla Dinámica y Segmentadores</h3>
+            <div class="pivot-container">
+                <div class="slicers">
+                    <p><b>ZONA</b></p>
+                    <button class="slicer-btn active" onclick="filtrar('zona', 'Todas', this)">Todas</button>
+                    <button class="slicer-btn" onclick="filtrar('zona', 'Norte', this)">Norte</button>
+                    <button class="slicer-btn" onclick="filtrar('zona', 'Sur', this)">Sur</button>
+                    <p><b>PRODUCTO</b></p>
+                    <button class="slicer-btn active" onclick="filtrar('prod', 'Todos', this)">Todos</button>
+                    <button class="slicer-btn" onclick="filtrar('prod', 'Laptop', this)">Laptop</button>
+                    <button class="slicer-btn" onclick="filtrar('prod', 'Mouse', this)">Mouse</button>
+                    <button class="slicer-btn" onclick="filtrar('prod', 'Teclado', this)">Teclado</button>
+                </div>
+                <table>
+                    <thead><tr><th>ID</th><th>Producto</th><th>Zona</th><th>Venta Total</th></tr></thead>
+                    <tbody id="datos-cuerpo"></tbody>
+                    <tfoot><tr style="background:#eee; font-weight:bold;"><td colspan="3">TOTAL DINÁMICO</td><td id="total-suma">$3785</td></tr></tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div id="analisis-box">
+            <h3>Parte 3: Interpretación de Resultados</h3>
+            <div class="question-row">
+                <label>1. ¿Cuál es el monto total de ventas solo de la zona <b>Sur</b>?</label>
+                <input type="text" class="respuesta-analisis" data-id="sur_total">
+            </div>
+            <div class="question-row">
+                <label>2. Al filtrar por el producto <b>Laptop</b>, ¿cuál es su suma total?</label>
+                <input type="text" class="respuesta-analisis" data-id="laptop_total">
+            </div>
+            <div class="question-row">
+                <label>3. Si filtras por la zona <b>Norte</b> y el producto <b>Teclado</b>, ¿cuál es el nuevo Total Dinámico?</label>
+                <input type="text" class="respuesta-analisis" data-id="norte_teclado">
+            </div>
+        </div>
+
+        <button class="btn" onclick="finalizarExamen()">Finalizar y Guardar Evaluación</button>
+    </div>
+
+    <p onclick="verAdmin()" style="margin-top:50px; opacity:0.3; cursor:pointer; font-size: 0.8em;">Admin</p>
+    
+    <div id="admin-panel" class="hidden admin-box">
+        <h3>Panel Administrativo - Resultados</h3>
+        <div id="lista-resultados"></div>
+        <br>
+        <button class="btn" onclick="descargarCSVDetallado()" style="background:#555;">Descargar Reporte Excel (.csv)</button>
+        <button class="btn" onclick="borrarHistorial()" style="background:#d32f2f; margin-left:10px;">Borrar Historial</button>
+    </div>
+</div>
+
+<script>
+    // Datos base de la tabla dinámica
+    const datosVentas = [
+        {id: 1, prod: 'Laptop', zona: 'Norte', valor: 1200}, {id: 2, prod: 'Mouse', zona: 'Sur', valor: 25},
+        {id: 3, prod: 'Teclado', zona: 'Norte', valor: 45}, {id: 4, prod: 'Laptop', zona: 'Sur', valor: 1200},
+        {id: 5, prod: 'Mouse', zona: 'Norte', valor: 25}, {id: 6, prod: 'Teclado', zona: 'Sur', valor: 45},
+        {id: 7, prod: 'Laptop', zona: 'Norte', valor: 1200}, {id: 8, prod: 'Teclado', zona: 'Norte', valor: 45}
+    ];
+
+    const bancoPreguntas = [
+        {tipo: 'f', q: "Sumar rango B2:B20:", a: "=SUMA(B2:B20)"},
+        {tipo: 'f', q: "Promedio de la columna C:", a: "=PROMEDIO(C:C)"},
+        {tipo: 'f', q: "Si A1 > 10, poner 'Aprobado', sino 'Reprobado':", a: '=SI(A1>10;"Aprobado";"Reprobado")'},
+        {tipo: 'f', q: "Buscar 'ID5' en rango A:B y devolver columna 2:", a: "=BUSCARV(\"ID5\";A:B;2;0)"},
+        {tipo: 'f', q: "Contar cuántas veces aparece 'Vendido' en la columna E:", a: '=CONTAR.SI(E:E;"Vendido")'},
+        {tipo: 'm', q: "¿Qué símbolo inicia siempre una fórmula?", o: ["$", "=", "#", "&"], a: "="},
+        {tipo: 'm', q: "¿Cuál es la extensión de un archivo de Excel estándar?", o: [".docx", ".pptx", ".xlsx", ".pdf"], a: ".xlsx"},
+        {tipo: 'm', q: "¿Qué función usarías para encontrar el valor máximo?", o: ["MIN", "MAX", "SUMA", "CONTAR"], a: "MAX"},
+        {tipo: 'm', q: "¿Cuál de estas es una referencia absoluta?", o: ["A1", "$A1", "A$1", "$A$1"], a: "$A$1"},
+        {tipo: 'm', q: "¿Qué hace la función CONTARA?", o: ["Suma números", "Cuenta celdas vacías", "Cuenta celdas no vacías", "Multiplica"], a: "Cuenta celdas no vacías"}
+    ];
+
+    const respuestasAnalisis = { "sur_total": "1270", "laptop_total": "3600", "norte_teclado": "90" };
+    let filtroActual = { zona: 'Todas', prod: 'Todos' };
+
+    function iniciarExamen() {
+        const nombre = document.getElementById('nombre-usuario').value;
+        if(!nombre) return alert("Por favor, ingrese su nombre completo.");
+        
+        document.getElementById('setup').classList.add('hidden');
+        document.getElementById('contenido').classList.remove('hidden');
+        document.getElementById('user-display').innerText = "Evaluado: " + nombre;
+
+        let seleccionadas = [...bancoPreguntas].sort(() => 0.5 - Math.random()).slice(0, 10);
+        const lista = document.getElementById('preguntas-lista');
+        lista.innerHTML = "";
+
+        seleccionadas.forEach((item, i) => {
+            let html = `<div class="question-row"><label><b>${i+1}.</b> ${item.q}</label>`;
+            if(item.tipo === 'f') {
+                html += `<input type="text" class="r-alumno" data-tipo="f" data-correcta="${item.a}" data-pregunta="${item.q}">`;
+            } else {
+                html += `<div class="options-container" data-pregunta="${item.q}" data-correcta="${item.a}">`;
+                item.o.forEach(opt => {
+                    html += `<label class="option-label"><input type="radio" name="q${i}" value="${opt}" class="r-alumno-m"> ${opt}</label>`;
+                });
+                html += `</div>`;
+            }
+            html += `</div>`;
+            lista.innerHTML += html;
+        });
+        renderTabla();
+    }
+
+    function filtrar(tipo, valor, el) {
+        const hermanos = el.parentElement.querySelectorAll('.slicer-btn');
+        hermanos.forEach(b => b.classList.remove('active'));
+        el.classList.add('active');
+        filtroActual[tipo] = valor;
+        renderTabla();
+    }
+
+    function renderTabla() {
+        const cuerpo = document.getElementById('datos-cuerpo');
+        let total = 0;
+        cuerpo.innerHTML = "";
+        datosVentas.filter(d => (filtroActual.zona==='Todas' || d.zona===filtroActual.zona) && (filtroActual.prod==='Todos' || d.prod===filtroActual.prod))
+        .forEach(d => {
+            cuerpo.innerHTML += `<tr><td>${d.id}</td><td>${d.prod}</td><td>${d.zona}</td><td>$${d.valor}</td></tr>`;
+            total += d.valor;
+        });
+        document.getElementById('total-suma').innerText = "$" + total;
+    }
+
+    function finalizarExamen() {
+        let aciertos = 0, totalQ = 0, reporte = [];
+
+        document.querySelectorAll('.r-alumno[data-tipo="f"]').forEach(input => {
+            totalQ++;
+            const correcta = input.dataset.correcta.toUpperCase().replace(/\s/g, '').replace(/;/g, ',');
+            const alumno = input.value.trim().toUpperCase().replace(/\s/g, '').replace(/;/g, ',');
+            const esOk = (alumno === correcta && alumno !== "");
+            if(esOk) aciertos++;
+            reporte.push({ p: input.dataset.pregunta, ra: input.value, rc: input.dataset.correcta, st: esOk ? "OK" : "ERROR" });
+        });
+
+        document.querySelectorAll('.options-container').forEach(container => {
+            totalQ++;
+            const correcta = container.dataset.correcta;
+            const seleccionada = container.querySelector('input:checked');
+            const alumnoVal = seleccionada ? seleccionada.value : "Sin responder";
+            const esOk = (alumnoVal === correcta);
+            if(esOk) aciertos++;
+            reporte.push({ p: container.dataset.pregunta, ra: alumnoVal, rc: correcta, st: esOk ? "OK" : "ERROR" });
+        });
+
+        document.querySelectorAll('.respuesta-analisis').forEach(input => {
+            totalQ++;
+            const correcta = respuestasAnalisis[input.dataset.id];
+            const alumno = input.value.replace(/[^0-9]/g, "");
+            const esOk = (alumno === correcta);
+            if(esOk) aciertos++;
+            reporte.push({ p: "Análisis: " + input.dataset.id, ra: input.value, rc: correcta, st: esOk ? "OK" : "ERROR" });
+        });
+
+        const registro = {
+            alumno: document.getElementById('nombre-usuario').value,
+            score: ((aciertos / totalQ) * 100).toFixed(1) + "%",
+            aciertos, errores: totalQ - aciertos,
+            detalles: reporte, fecha: new Date().toLocaleString()
+        };
+
+        let db = JSON.parse(localStorage.getItem('db_final_examen') || '[]');
+        db.push(registro);
+        localStorage.setItem('db_final_examen', JSON.stringify(db));
+        alert("Evaluación finalizada y guardada. Puntaje: " + registro.score);
+        location.reload();
+    }
+
+    function verAdmin() {
+        // CONTRASEÑA ACTUALIZADA SEGÚN IMAGEN: excel2024
+        const clave = prompt("Ingrese la clave de administrador:");
+        if(clave === "excel2024") {
+            const panel = document.getElementById('admin-panel');
+            panel.classList.toggle('hidden');
+            actualizarListaAdmin();
+        } else {
+            alert("Clave incorrecta.");
+        }
+    }
+
+    function actualizarListaAdmin() {
+        const datos = JSON.parse(localStorage.getItem('db_final_examen') || '[]');
+        const lista = document.getElementById('lista-resultados');
+        if(datos.length === 0) {
+            lista.innerHTML = "<p>No hay resultados registrados aún.</p>";
+            return;
+        }
+        lista.innerHTML = datos.map((d, i) => `
+            <div class="result-item">
+                <b>${i+1}. ${d.alumno}</b> - Puntaje: <span style="color:#4caf50">${d.score}</span><br>
+                <small>Fecha: ${d.fecha} | Aciertos: ${d.aciertos} | Errores: ${d.errores}</small>
+            </div>
+        `).join("");
+    }
+
+    function borrarHistorial() {
+        if(confirm("¿Seguro que desea borrar todos los resultados?")) {
+            localStorage.removeItem('db_final_examen');
+            actualizarListaAdmin();
+        }
+    }
+
+    function descargarCSVDetallado() {
+        const datos = JSON.parse(localStorage.getItem('db_final_examen') || '[]');
+        if(datos.length === 0) return alert("No hay datos para exportar.");
+        let csv = "\uFEFFAlumno,Fecha,Total,Aciertos,Errores,Pregunta,R_Alumno,R_Correcta,Estado\n";
+        datos.forEach(d => d.detalles.forEach(det => {
+            csv += `"${d.alumno}","${d.fecha}","${d.score}","${d.aciertos}","${d.errores}","${det.p}","${det.ra}","${det.rc}","${det.st}"\n`;
+        }));
+        const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "Reporte_General_Evaluacion.csv";
+        link.click();
+    }
+</script>
+
+</body>
+</html>
